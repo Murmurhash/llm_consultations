@@ -21,27 +21,6 @@
 Bot HTTP API. Это держит бота отзывчивым: длинные ответы LLM не
 блокируют обработку новых сообщений.
 
-```
-┌──────────┐  HTTPS   ┌────────────────┐
-│  Client  │ ───────▶ │  Auth Service  │  ──── SQLite (users, password_hash)
-│ (Swagger)│          │   (FastAPI)    │
-└──────────┘          └────────────────┘
-                              │  JWT (HS256)
-                              ▼
-┌──────────┐  Telegram   ┌────────────────┐   AMQP    ┌──────────┐
-│   User   │ ─────────▶  │   Bot (aiogram)│ ────────▶ │ RabbitMQ │
-└──────────┘             └────────────────┘           └──────────┘
-                              │  Redis (token:<tg_user_id>)            │
-                              ▼                                        ▼
-                          ┌───────┐    HTTPS    ┌──────────────┐   Celery
-                          │ Redis │             │ Celery worker│ ◀──────
-                          └───────┘             │  (OpenRouter)│
-                                                └──────────────┘
-                                                       │
-                                                       ▼
-                                                Telegram Bot API
-```
-
 ## Сервисы и их назначение
 
 ### Auth Service (FastAPI)
