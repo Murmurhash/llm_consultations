@@ -1,0 +1,100 @@
+services:
+
+  # Auth Service: FastAPI + SQLite + JWT
+ 
+  auth_service:
+    build: ./auth_service
+    container_name: llm_auth_service
+    ports:
+      - "8000:8000"
+    env_file:
+      - ./auth_service/.env
+    volumes:
+      # Сохраняем БД между перезапусками
+      - auth_db:/app/data
+    healthcheck:
+      test: ["CMD-SHELL", "python -c 'import urllib.request,sys; sys.exit(0) if urllib.request.urlopen(\"http://localhost:8000/health\").status == 200 else sys.exit(1)'"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+
+  # Брокер очередей задач
+
+  rabbitmq:
+    image: rabbitmq:3-management
+    container_name: llm_rabbitmq
+    ports:
+      - "5672:5672"     # AMQP
+      - "15672:15672"   # Management UI: http://localhost:15672 (guest/guest)
+    environment:
+      RABBITMQ_DEFAULT_USER: guest
+      RABBITMQ_DEFAULT_PASS: guest
+    healthcheck:
+      test: ["CMD", "rabbitmq-diagnostics", "check_running"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+ 
+  # Хранилище состояний и backend результатов Celery
+
+  redis:
+    image: redis:7-alpine
+    container_name: llm_redis
+    ports:
+      - "6379:6379"
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+  # Bot Service: aiogram-бот (отдельный процесс long-polling)
+
+  bot:
+    build: ./bot_service
+    container_name: llm_bot
+    command: uv run python -m app.run_bot
+    env_file:
+      - ./bot_service/.env
+    depends_on:
+      rabbitmq:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+    restart: on-failure
+
+  # Bot Service: Celery worker (обрабатывает задачи llm_request)
+
+  celery_worker:
+    build: ./bot_service
+    container_name: llm_celery_worker
+    command: uv run celery -A app.infra.celery_app:celery_app worker --loglevel=info --pool=solo
+    env_file:
+      - ./bot_service/.env
+    depends_on:
+      rabbitmq:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+    restart: on-failure
+
+  # Bot Service: служебное FastAPI-приложение (healthcheck/мониторинг)
+
+  bot_api:
+    build: ./bot_service
+    container_name: llm_bot_api
+    command: uv run uvicorn app.main:app --host 0.0.0.0 --port 8001
+    ports:
+      - "8001:8001"
+    env_file:
+      - ./bot_service/.env
+    depends_on:
+      rabbitmq:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+
+volumes:
+  auth_db:
