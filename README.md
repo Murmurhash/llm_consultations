@@ -202,3 +202,12 @@ uv run pytest -v
 
 ![RabbitMQ](docs/images/rabbitmq.png)
 
+### Результаты тестирования
+
+#### Auth Service (19 тестов)
+
+![pytest auth](docs/images/pytest-auth.png)
+
+#### Bot Service (15 тестов)
+
+![pytest bot](docs/images/pytest-bot.png)
