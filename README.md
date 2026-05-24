@@ -206,8 +206,8 @@ uv run pytest -v
 
 #### Auth Service (19 тестов)
 
-![pytest auth](docs/images/pytest-auth.png)
+![pytest auth](docs/images/test_1.png)
 
 #### Bot Service (15 тестов)
 
-![pytest bot](docs/images/pytest-bot.png)
+![pytest bot](docs/images/test_2.png)
